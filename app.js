@@ -209,7 +209,11 @@ function handleLogout() {
   currentAthlete = null;
   RAW = null;
   ALL_ATHLETES = [];
-  document.getElementById('loginInput').value = '';
+  const input = document.getElementById('loginInput');
+  const btn = document.getElementById('loginBtn');
+  input.value = '';
+  input.disabled = false;
+  btn.disabled = false;
   document.getElementById('loginError').hidden = true;
   document.getElementById('loginStatus').textContent = '';
   document.getElementById('loginScreen').hidden = false;
@@ -217,6 +221,7 @@ function handleLogout() {
   document.getElementById('main').hidden = true;
   document.getElementById('datatable').innerHTML = '';
   for (const k of Object.keys(charts)) { if (charts[k]) { charts[k].destroy(); charts[k] = null; } }
+  input.focus();
 }
 
 function buildDropdown() {
