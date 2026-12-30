@@ -528,7 +528,7 @@ main {
   #datatable { font-size: 9px; table-layout: fixed; width: 100%; }
   #datatable th:first-child, #datatable td:first-child { width: 16%; }
   #datatable th, #datatable td { padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #datatable .cell-pct { font-size: 7.5px; }
+  #datatable .cell-pct { font-size: 7.5px; color: #555 !important; }
   #datatable thead th { position: static !important; }
   #datatable tbody td:first-child { position: static !important; }
 }
