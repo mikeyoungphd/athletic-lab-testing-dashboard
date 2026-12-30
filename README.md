@@ -5,13 +5,17 @@ Designed for GitHub Pages deployment at **testing.athleticlab.com**.
 
 ## Features
 
-- Live data from Google Sheets (fetched client-side via gviz JSONP — no backend required)
-- Athlete dropdown with 24+ eligible athletes
-- 4 Chart.js charts with trendlines:
+- Live data from the ALTA testing feed (`https://trainwithalta.com/api/public/testing-dashboard`)
+- Access-code login validated server-side by ALTA:
+  - Athletes & parents use `firstname.lastname` (only athletes with results in the past 30 days are eligible)
+  - Coaches & staff use an admin code — no code is stored in the page source
+- 5 Chart.js charts with trendlines:
   - Jumping Power & Elasticity (RSI + Vertical Jump, dual-axis)
-  - Upper Body Power & Endurance (Push Up)
+  - Upper Body Power & Endurance (Push Up, Pull-up)
   - Speed & Change of Direction (5-10-5 Right, 5-10-5 Left, 30m Sprint)
   - Nordic Curl Eccentric Duration
+  - Max Strength (Back Squat, Bench Press, Power Clean, Front Squat, Push Press 1RMs)
+- Age and age-group percentiles from ALTA shown in the table and chart tooltips
 - Transposed data table: 12 most recent test weeks (Monday "week of" dates, M/D/YY)
 - Weekly best aggregation (max for power metrics, min for time metrics)
 - ≥2 SD outlier exclusion from athlete's own historical norm
@@ -40,13 +44,19 @@ Designed for GitHub Pages deployment at **testing.athleticlab.com**.
 
 ## Data Source
 
-Google Sheet ID: `1d4cbfVxjZAV0GMFM8TfqGxtui-_1egKJS_Jpw7dyrFc`
-The sheet must be publicly viewable (Link sharing → Anyone with the link).
+ALTA live testing feed: `POST https://trainwithalta.com/api/public/testing-dashboard`
+with JSON body `{"code": "<access code>"}`. ALTA validates the code and returns
+only that code's rows (one athlete, or every active Scholastic and Prep athlete
+for a coach code). The endpoint only answers requests originating from
+`testing.athleticlab.com`. Percentiles (`percentile`, `age_group_percentile`)
+come from ALTA's youth standards and are displayed, never computed client-side.
+
+Previously fed by a published Google Sheet; that connection was removed
+(see `ALTA-DATA-FEED-HANDOFF.md` for the historical pipeline).
 
 ## Tech Stack
 
 - Vanilla JS (no framework, no build step)
 - Chart.js 4.4.3 (CDN)
-- PapaParse 5.4.1 (CDN)
 - Google Fonts: Exo
-- Google Sheets gviz API (JSONP)
+- ALTA public testing API

@@ -1,56 +1,64 @@
 // app.js — Athletic Lab Performance Testing Dashboard (Static / GitHub Pages)
-// Fetches the live Google Sheet client-side via direct CSV export (CORS-enabled)
-// and gviz JSONP fallback. Preserves all dashboard logic: weekly aggregation,
-// ≥2SD outlier filtering, trendlines, transposed table, landscape print.
-// Includes a client-side access gate (admin + athlete/parent login).
+// Data source: ALTA live testing feed (POST code → JSON rows). No Google Sheets,
+// no CSV parsing, no secrets in page source — ALTA validates every access code.
+// Preserves all dashboard logic: weekly best-value aggregation (Mon–Sun),
+// ≥2SD outlier filtering, trendlines, transposed table, percentiles from ALTA,
+// landscape single-page print.
 
-// ---- Google Sheet config ----
-const SHEET_ID = '1d4cbfVxjZAV0GMFM8TfqGxtui-_1egKJS_Jpw7dyrFc';
-const SHEET_GID = '0';
-
-// ---- admin password ----
-const ADMIN_PASSWORD = 'athlab';
+// ---- ALTA feed ----
+const ALTA_ENDPOINT = 'https://trainwithalta.com/api/public/testing-dashboard';
 
 // ---- brand colors ----
 const RED = '#9C1B20';
 const SLATE = '#2D4C62';
 const GOLD = '#C8920D';
+const CRIMSON_DK = '#7A1418';
+const STEEL = '#5E86A5';
 
-// ---- exercise → metric mapping (verified against known-good dashboard values) ----
+// ---- exercise → metric mapping (display names match ALTA's exercise field) ----
+// agg: 'max' = higher is better (power), 'min' = lower is better (time).
+// chart 5 = the 1RM strength lifts; percentiles come from ALTA per result.
 const EXERCISES = [
-  { raw: '10-5 Test (Arms Free)',    display: 'Reactive Strength Index', col: 10, agg: 'max', unit: '',    chart: 1, axis: 'y',  color: RED,   dp: 2 },
-  { raw: 'Repeated CMJs (Arms Free)', display: 'Vertical Jump',          col: 10, agg: 'max', unit: 'cm',  chart: 1, axis: 'y1', color: SLATE, dp: 2 },
-  { raw: 'Push Up',                  display: 'Push Up',                col: 9,  agg: 'max', unit: 'reps', chart: 2, axis: 'y',  color: SLATE, dp: 0 },
-  { raw: '5-10-5 Pro Agility Test',  display: '5-10-5 Right',           col: 10, varCol: 8, varVal: 'Right', agg: 'min', unit: 'sec', chart: 3, axis: 'y', color: RED,   dp: 2 },
-  { raw: '5-10-5 Pro Agility Test',  display: '5-10-5 Left',            col: 10, varCol: 8, varVal: 'Left',  agg: 'min', unit: 'sec', chart: 3, axis: 'y', color: SLATE, dp: 2 },
-  { raw: '30m Sprint Time',          display: '30m Sprint',             col: 9,  agg: 'min', unit: 'sec',  chart: 3, axis: 'y',  color: GOLD,  dp: 2 },
-  { raw: 'Nordic Curl',              display: 'Nordic Curl',            col: 12, agg: 'max', unit: 'sec',  chart: 4, axis: 'y',  color: RED,   dp: 2 },
+  { key: 'Reactive Strength Index',  display: 'Reactive Strength Index',   agg: 'max', unit: '',     chart: 1, axis: 'y',  color: RED,         dp: 2 },
+  { key: 'Vertical Jump',            display: 'Vertical Jump',           agg: 'max', unit: 'cm',   chart: 1, axis: 'y1', color: SLATE,       dp: 2 },
+  { key: 'Push Up',                  display: 'Push Up',                 agg: 'max', unit: 'reps', chart: 2, axis: 'y',  color: RED,         dp: 0 },
+  { key: 'Pull-up Test',             display: 'Pull-up Test',            agg: 'max', unit: 'reps', chart: 2, axis: 'y',  color: SLATE,       dp: 0 },
+  { key: '5-10-5 Right',            display: '5-10-5 Right',            agg: 'min', unit: 'sec',  chart: 3, axis: 'y',  color: RED,         dp: 2 },
+  { key: '5-10-5 Left',             display: '5-10-5 Left',             agg: 'min', unit: 'sec',  chart: 3, axis: 'y',  color: SLATE,       dp: 2 },
+  { key: '30m Sprint',               display: '30m Sprint',             agg: 'min', unit: 'sec',  chart: 3, axis: 'y',  color: GOLD,        dp: 2 },
+  { key: 'Nordic Curl',              display: 'Nordic Curl',             agg: 'max', unit: 'sec',  chart: 4, axis: 'y',  color: RED,         dp: 2 },
+  { key: 'Back Squat 1RM',           display: 'Back Squat 1RM',          agg: 'max', unit: 'kg',   chart: 5, axis: 'y',  color: RED,         dp: 1 },
+  { key: 'Barbell Bench Press 1RM',  display: 'Barbell Bench Press 1RM', agg: 'max', unit: 'kg',   chart: 5, axis: 'y',  color: SLATE,       dp: 1 },
+  { key: 'Power Clean 1RM',          display: 'Power Clean 1RM',         agg: 'max', unit: 'kg',   chart: 5, axis: 'y',  color: GOLD,        dp: 1 },
+  { key: 'Front Squat 1RM',          display: 'Front Squat 1RM',         agg: 'max', unit: 'kg',   chart: 5, axis: 'y',  color: CRIMSON_DK,  dp: 1 },
+  { key: 'Barbell Push Press 1RM',   display: 'Barbell Push Press 1RM',  agg: 'max', unit: 'kg',   chart: 5, axis: 'y',  color: STEEL,       dp: 1 },
 ];
 
 const CHART_DEFS = {
   1: { title: 'Jumping Power and Elasticity',  dual: true,  yL: 'RSI',            yR: 'Jump Height (cm)' },
-  2: { title: 'Upper Body Power & Endurance',   dual: false, yL: 'Reps',          yR: null },
+  2: { title: 'Upper Body Power & Endurance',  dual: false, yL: 'Reps',          yR: null },
   3: { title: 'Speed & Change of Direction',   dual: false, yL: 'Duration (s)',  yR: null },
   4: { title: 'Nordic Curl Eccentric Duration', dual: false, yL: 'Duration (s)',  yR: null },
+  5: { title: 'Max Strength',                   dual: false, yL: 'Weight (kg)',   yR: null },
 };
 
-let RAW = null;
-let ALL_ATHLETES = [];      // every athlete with matched data (sorted)
-let RECENT_ATHLETES = [];   // athletes with data in the past 30 days (sorted)
-let ARCHIVED_ATHLETES = [];  // all athletes NOT in recent (sorted)
+let RAW = null;             // mapped ALTA rows: { athlete, ts, ex, val, pct, agpct, variant, unit }
+let ALL_ATHLETES = [];      // athletes present in the current response (sorted)
 let charts = {};
 let currentAthlete = null;
-let loginMode = null;        // 'admin' | 'athlete' | null
-let loginAthlete = null;     // athlete name when loginMode === 'athlete'
+let loginMode = null;       // 'admin' | 'athlete' | null
+let loginAthlete = null;    // athlete name when loginMode === 'athlete'
 
 // ---------- date helpers ----------
 function parseDate(s) {
   if (!s) return null;
   const str = String(s).trim();
-  // YYYY/M/D (e.g. 2026/01/09 0:05:00)
-  let m = str.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})/);
+  // ISO YYYY-MM-DD (ALTA's format) — construct as LOCAL date, never UTC
+  let m = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (m) return mkDate(+m[1], +m[2], +m[3]);
-  // M/D/YY or M/D/YYYY (e.g. 8/3/26 20:13, 12/31/24 15:24)
+  // legacy tolerant fallbacks: YYYY/M/D, M/D/YY, M/D/YYYY
+  m = str.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})/);
+  if (m) return mkDate(+m[1], +m[2], +m[3]);
   m = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
   if (m) {
     let y = +m[3];
@@ -75,216 +83,115 @@ function dayKey(ts) {
 }
 function mondayTs(ts) {
   const d = new Date(ts);
-  const day = d.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + diff).getTime();
+  const diff = (d.getDay() + 6) % 7; // Monday = 0
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - diff).getTime();
 }
 function weekKey(ts) { return dayKey(mondayTs(ts)); }
 function fmtWeekRange(monTs) { return fmtDate(monTs); }
 
-// ---------- name → access code ----------
-// Convention: firstname.lastname (lowercase, first token + last token).
-// e.g. "Ridhaan Deshpande" → "ridhaan.deshpande"
-// Compound surnames like "Carter Castellano-Staib" → "carter.castellano-staib"
-// (hyphens preserved, only spaces split tokens)
-// This distinguishes siblings far better than initials + partial surname.
-function nameToCode(name) {
-  const parts = name.trim().toLowerCase().replace(/[^a-z\s-]/g, '').split(/\s+/).filter(Boolean);
-  if (parts.length < 2) return parts[0] || '';
-  return parts[0] + '.' + parts[parts.length - 1];
-}
-
-// ---------- client-side data loading ----------
-// Primary: published CSV URL (CORS-enabled, preserves text values in mixed
-// columns like the "Right"/"Left" variant for 5-10-5 that gviz drops).
-// The sheet must be published to the web (File → Share → Publish to web).
-// Fallback: gviz JSONP (drops text values in number-typed columns)
-const PUB_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSkphOXExzRC7qBCxCKwFInfw32cHaqP7j_kz93ixRUBWO3W-ufMQLX5gvqmWHu6M6XsWzSVv4pwJFI/pub?gid=0&single=true&output=csv';
-
-async function loadSheetCSV() {
-  const res = await fetch(PUB_CSV_URL);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return await res.text();
-}
-function loadSheetJSONP() {
-  return new Promise((resolve, reject) => {
-    const cbName = '__gviz_cb_' + Date.now();
-    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=responseHandler:${cbName}&gid=${SHEET_GID}&headers=0`;
-    const script = document.createElement('script');
-    let done = false;
-
-    window[cbName] = function(data) {
-      done = true;
-      document.head.removeChild(script);
-      delete window[cbName];
-      try {
-        const csv = gvizToCSV(data);
-        resolve(csv);
-      } catch (e) {
-        reject(new Error('Failed to parse gviz response: ' + e.message));
-      }
-    };
-
-    script.src = url;
-    script.onerror = () => {
-      if (!done) {
-        if (script.parentNode) document.head.removeChild(script);
-        delete window[cbName];
-        reject(new Error('Google Sheets request failed'));
-      }
-    };
-
-    setTimeout(() => {
-      if (!done) {
-        if (script.parentNode) document.head.removeChild(script);
-        delete window[cbName];
-        reject(new Error('Google Sheets request timed out'));
-      }
-    }, 30000);
-
-    document.head.appendChild(script);
+// ---------- ALTA data loading ----------
+// POST the visitor's code to ALTA. ALTA validates it and returns only what
+// that code may see (one athlete, or every active athlete for a coach code).
+// No API key and no coach code ever appear in this page's source.
+async function loadAltaData(code) {
+  const res = await fetch(ALTA_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code }),
   });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Unable to load testing data');
+  return data;
 }
 
-// Convert gviz JSON response to CSV text
-function gvizToCSV(data) {
-  if (!data || !data.table || !data.table.rows) throw new Error('Empty gviz response');
-  const cols = data.table.cols || [];
-  const rows = data.table.rows;
-  const lines = [];
-  lines.push(cols.map(c => `"${(c.label || c.id || '').replace(/"/g, '""')}"`).join(','));
-  for (const row of rows) {
-    const cells = (row.c || []).map(cell => {
-      if (!cell || cell.v == null) return '';
-      let v = String(cell.v);
-      if (v.startsWith('Date(')) {
-        const m = v.match(/Date\((\d+),(\d+),(\d+)/);
-        if (m) {
-          const yr = +m[1], mo = +m[2] + 1, dy = +m[3];
-          v = `${yr}/${String(mo).padStart(2,'0')}/${String(dy).padStart(2,'0')}`;
-        }
-      }
-      return `"${v.replace(/"/g, '""')}"`;
-    });
-    lines.push(cells.join(','));
+// Map ALTA rows to the internal record shape. 5-10-5 rows arrive with
+// exercise "5-10-5 Pro Agility" plus variant "Right"/"Left" — keep the two
+// directions as separate series (the variant must stay text, never dropped).
+function exerciseKey(exName, variant) {
+  const v = String(variant || '').trim().toLowerCase();
+  if (/5-10-5/i.test(exName) && (v === 'right' || v === 'left')) {
+    return '5-10-5 ' + v[0].toUpperCase() + v.slice(1);
   }
-  return lines.join('\n');
+  return exName;
 }
 
-// ---------- load + parse ----------
-async function loadData() {
-  const loginStatus = document.getElementById('loginStatus');
-  const loginError = document.getElementById('loginError');
-  const loginBtn = document.getElementById('loginBtn');
-  const loginInput = document.getElementById('loginInput');
-  try {
-    loginStatus.textContent = 'Loading data…';
-    loginBtn.disabled = true;
-    loginInput.disabled = true;
-
-    const csv = await loadSheetCSV();
-    if (!csv || csv.length < 100) throw new Error('Empty response from Google Sheets');
-
-    RAW = normalize(csv);
-    computeAthletes();
-    loginStatus.textContent = 'Data loaded';
-    loginBtn.disabled = false;
-    loginInput.disabled = false;
-    loginInput.focus();
-  } catch (e) {
-    loginStatus.textContent = '';
-    loginError.textContent = 'Could not load dashboard data: ' + e.message;
-    loginError.hidden = false;
-    loginBtn.disabled = true;
-    loginInput.disabled = true;
-  }
-}
-
-function normalize(csv) {
-  const parsed = Papa.parse(csv, { skipEmptyLines: true });
-  const rows = parsed.data;
+function mapRows(rows) {
   const recs = [];
-  for (let i = 1; i < rows.length; i++) {
-    const r = rows[i];
-    if (!r || r.length < 6) continue;
-    const exName = r[0];
-    const athlete = (r[4] || '').trim();
-    if (!exName || exName === 'Exercise Name') continue;
-    if (!athlete || athlete.toLowerCase() === 'free trial') continue;
-    const ts = parseDate(r[5]);
+  for (const row of rows) {
+    const athlete = (row.athlete_name || '').trim();
+    if (!athlete) continue;
+    const ts = parseDate(row.completed_date);
     if (ts == null) continue;
-    let ex = null;
-    for (const e of EXERCISES) {
-      if (e.raw !== exName) continue;
-      if (e.varCol != null) {
-        const v = (r[e.varCol] || '').trim();
-        if (v.toLowerCase() !== String(e.varVal).toLowerCase()) continue;
-      }
-      ex = e; break;
-    }
-    if (!ex) continue;
-    const val = parseFloat(r[ex.col]);
+    const exKey = exerciseKey(row.exercise, row.variant);
+    const ex = EXERCISES.find(e => e.key === exKey);
+    if (!ex) continue; // unknown test — skip rather than guess semantics
+    const val = Number(row.value);
     if (!isFinite(val)) continue;
-    recs.push({ athlete, ts, ex: ex.display, val });
+    recs.push({
+      athlete,
+      ts,
+      ex: ex.display,
+      val,
+      variant: String(row.variant || ''),
+      unit: row.unit || ex.unit,
+      pct: row.percentile == null ? null : Number(row.percentile),
+      agpct: row.age_group_percentile == null ? null : Number(row.age_group_percentile),
+    });
   }
   return recs;
 }
 
 function computeAthletes() {
-  const cutoff = Date.now() - 30 * 24 * 3600 * 1000;
-  const lastByAthlete = {};
-  const allSet = new Set();
-  for (const r of RAW) {
-    allSet.add(r.athlete);
-    if (r.ts >= cutoff) {
-      if (!lastByAthlete[r.athlete] || r.ts > lastByAthlete[r.athlete]) {
-        lastByAthlete[r.athlete] = r.ts;
-      }
-    }
-  }
-  const recentSet = new Set(Object.keys(lastByAthlete));
-  RECENT_ATHLETES = [...recentSet].sort((a, b) => a.localeCompare(b));
-  ARCHIVED_ATHLETES = [...allSet].filter(a => !recentSet.has(a)).sort((a, b) => a.localeCompare(b));
-  ALL_ATHLETES = [...allSet].sort((a, b) => a.localeCompare(b));
+  const set = new Set();
+  for (const r of RAW) set.add(r.athlete);
+  ALL_ATHLETES = [...set].sort((a, b) => a.localeCompare(b));
 }
 
 // ---------- login ----------
-function handleLogin() {
+async function handleLogin() {
   const input = document.getElementById('loginInput');
   const errEl = document.getElementById('loginError');
-  const code = input.value.trim().toLowerCase();
+  const btn = document.getElementById('loginBtn');
+  const statusEl = document.getElementById('loginStatus');
+  const code = input.value.trim();
 
+  errEl.hidden = true;
   if (!code) {
     errEl.textContent = 'Please enter an access code.';
     errEl.hidden = false;
     return;
   }
 
-  // Admin check
-  if (code === ADMIN_PASSWORD) {
-    loginMode = 'admin';
-    loginAthlete = null;
-    showDashboard();
-    return;
-  }
-
-  // Athlete check: match code against eligible (recent) athletes
-  for (const a of RECENT_ATHLETES) {
-    if (nameToCode(a) === code) {
+  btn.disabled = true;
+  input.disabled = true;
+  statusEl.textContent = 'Verifying access code…';
+  try {
+    const data = await loadAltaData(code);
+    const rows = Array.isArray(data.rows) ? data.rows : [];
+    if (!rows.length) throw new Error('No testing results are currently available for this code.');
+    RAW = mapRows(rows);
+    if (!RAW.length) throw new Error('No usable testing results were returned for this code.');
+    if (data.mode === 'athlete') {
       loginMode = 'athlete';
-      loginAthlete = a;
-      showDashboard();
-      return;
+      loginAthlete = data.athlete || RAW[0].athlete;
+    } else {
+      loginMode = 'admin';
+      loginAthlete = null;
+    }
+    computeAthletes();
+    showDashboard();
+  } catch (e) {
+    errEl.textContent = e.message || 'Could not verify that code. Please try again.';
+    errEl.hidden = false;
+    statusEl.textContent = '';
+  } finally {
+    if (loginMode !== 'admin' && loginMode !== 'athlete') {
+      statusEl.textContent = '';
+      btn.disabled = false;
+      input.disabled = false;
+      input.focus();
     }
   }
-
-  // Not found — check if data is loaded
-  if (!RAW || RAW.length === 0) {
-    errEl.textContent = 'Data is still loading. Please wait a moment and try again.';
-  } else {
-    errEl.textContent = 'Access code not recognized. Only athletes with test results in the past 30 days are eligible. Contact your coach if you need access.';
-  }
-  errEl.hidden = false;
 }
 
 function showDashboard() {
@@ -300,11 +207,15 @@ function handleLogout() {
   loginMode = null;
   loginAthlete = null;
   currentAthlete = null;
+  RAW = null;
+  ALL_ATHLETES = [];
   document.getElementById('loginInput').value = '';
   document.getElementById('loginError').hidden = true;
+  document.getElementById('loginStatus').textContent = '';
   document.getElementById('loginScreen').hidden = false;
   document.getElementById('dashboardApp').hidden = true;
   document.getElementById('main').hidden = true;
+  document.getElementById('datatable').innerHTML = '';
   for (const k of Object.keys(charts)) { if (charts[k]) { charts[k].destroy(); charts[k] = null; } }
 }
 
@@ -322,45 +233,29 @@ function buildDropdown() {
     return;
   }
 
-  // Admin mode — show dropdown with recent + archived sections
+  // Coach mode — dropdown of every athlete ALTA returned (all active)
   sel.style.display = '';
   const label = document.getElementById('athleteLabel');
   if (label) label.style.display = 'none';
   document.querySelector('label[for="athlete"]').style.display = '';
 
-  // Recent athletes optgroup
-  if (RECENT_ATHLETES.length) {
-    const og = document.createElement('optgroup');
-    og.label = `Active (past 30 days)`;
-    for (const a of RECENT_ATHLETES) {
-      const o = document.createElement('option');
-      o.value = a; o.textContent = a;
-      og.appendChild(o);
-    }
-    sel.appendChild(og);
+  const og = document.createElement('optgroup');
+  og.label = 'Scholastic & Prep athletes';
+  for (const a of ALL_ATHLETES) {
+    const o = document.createElement('option');
+    o.value = a; o.textContent = a;
+    og.appendChild(o);
   }
+  sel.appendChild(og);
 
-  // Archived athletes optgroup
-  if (ARCHIVED_ATHLETES.length) {
-    const og = document.createElement('optgroup');
-    og.label = 'Archived results';
-    for (const a of ARCHIVED_ATHLETES) {
-      const o = document.createElement('option');
-      o.value = a; o.textContent = a;
-      og.appendChild(o);
-    }
-    sel.appendChild(og);
-  }
-
-  const pref = 'Carter Castellano-Staib';
-  currentAthlete = ALL_ATHLETES.includes(pref) ? pref : (RECENT_ATHLETES[0] || ALL_ATHLETES[0] || null);
+  currentAthlete = ALL_ATHLETES[0] || null;
   if (currentAthlete) sel.value = currentAthlete;
   sel.removeEventListener('change', onAthleteChange);
   sel.addEventListener('change', onAthleteChange);
 }
 
 function onAthleteChange() {
-  currentAthlete = document.getElementById('athlete').value;
+  currentAthlete = this.value;
   render();
 }
 
@@ -372,15 +267,15 @@ function aggByDay(athlete) {
     const k = dayKey(r.ts);
     if (!map[r.ex]) map[r.ex] = {};
     const cur = map[r.ex][k];
-    if (!cur) map[r.ex][k] = { ts: r.ts, val: r.val };
+    if (!cur) map[r.ex][k] = { ts: r.ts, val: r.val, pct: r.pct, agpct: r.agpct };
     else {
       const ex = EXERCISES.find(e => e.display === r.ex);
-      if (ex.agg === 'max') cur.val = Math.max(cur.val, r.val);
-      else cur.val = Math.min(cur.val, r.val);
-      cur.ts = r.ts;
+      const better = ex.agg === 'max' ? r.val > cur.val : r.val < cur.val;
+      if (better) map[r.ex][k] = { ts: r.ts, val: r.val, pct: r.pct, agpct: r.agpct };
+      else map[r.ex][k].ts = Math.max(map[r.ex][k].ts, r.ts);
     }
   }
-  // Collapse to weekly bests
+  // Collapse to weekly bests (Monday–Sunday); keep the winning result's percentiles
   for (const ex of Object.keys(map)) {
     const daily = map[ex];
     const ex0 = EXERCISES.find(e => e.display === ex);
@@ -389,11 +284,11 @@ function aggByDay(athlete) {
       const entry = daily[dk];
       const wk = weekKey(entry.ts);
       const cur = weekly[wk];
-      if (!cur) { weekly[wk] = { ts: entry.ts, val: entry.val }; continue; }
+      if (!cur) { weekly[wk] = { ...entry }; continue; }
       const better = ex0.agg === 'max'
         ? entry.val > cur.val || (entry.val === cur.val && entry.ts > cur.ts)
         : entry.val < cur.val || (entry.val === cur.val && entry.ts > cur.ts);
-      if (better) weekly[wk] = { ts: entry.ts, val: entry.val };
+      if (better) weekly[wk] = { ...entry };
     }
     map[ex] = weekly;
   }
@@ -441,7 +336,7 @@ function linreg(points) {
 function render() {
   if (!currentAthlete) return;
   const byDay = aggByDay(currentAthlete);
-  for (let c = 1; c <= 4; c++) buildChart(c, byDay);
+  for (let c = 1; c <= 5; c++) buildChart(c, byDay);
   buildTable(byDay);
   const pa = document.getElementById('printAthlete');
   if (pa) pa.textContent = currentAthlete;
@@ -470,7 +365,7 @@ function buildChart(num, byDay) {
     days.sort((a, b) => a.ts - b.ts);
     datasets.push({
       label: ex.display,
-      data: days.map(d => ({ x: d.ts, y: d.val })),
+      data: days.map(d => ({ x: d.ts, y: d.val, pct: d.pct, agpct: d.agpct })),
       borderColor: ex.color,
       backgroundColor: ex.color + '20',
       pointBackgroundColor: ex.color,
@@ -574,7 +469,15 @@ function buildChart(num, byDay) {
               const ds = ctx.dataset;
               if (ds._isTrend) return null;
               const ex = EXERCISES.find(e => e.display === ds.label);
-              return `${ds.label}: ${fmtVal(ctx.parsed.y, ex)}`;
+              let s = `${ds.label}: ${fmtVal(ctx.parsed.y, ex)}`;
+              const raw = ctx.raw;
+              if (raw && (raw.pct != null || raw.agpct != null)) {
+                const parts = [];
+                if (raw.pct != null) parts.push(`${ordinal(raw.pct)} percentile (exact age)`);
+                if (raw.agpct != null) parts.push(`${ordinal(raw.agpct)} (age group)`);
+                s += ` · ${parts.join(' · ')}`;
+              }
+              return s;
             },
           },
         },
@@ -589,6 +492,11 @@ function fmtVal(v, ex) {
   let s = v.toFixed(ex.dp);
   if (ex.unit) s += ' ' + ex.unit;
   return s;
+}
+function ordinal(n) {
+  const v = n % 100;
+  const suffix = ['th', 'st', 'nd', 'rd'][(v - 20) % 10] || ['th', 'st', 'nd', 'rd'][v] || 'th';
+  return n + suffix;
 }
 
 // ---------- transposed data table ----------
@@ -616,7 +524,16 @@ function buildTable(byDay) {
     for (const w of weeks) {
       const cell = dm[w.k];
       if (cell == null) html += '<td class="blank">—</td>';
-      else html += `<td>${fmtVal(cell.val, ex)}</td>`;
+      else {
+        let pctLine = '';
+        if (cell.pct != null || cell.agpct != null) {
+          const parts = [];
+          if (cell.pct != null) parts.push(ordinal(cell.pct));
+          if (cell.agpct != null) parts.push(ordinal(cell.agpct) + ' AG');
+          pctLine = `<span class="cell-pct">${parts.join(' · ')}</span>`;
+        }
+        html += `<td><span class="cell-val">${fmtVal(cell.val, ex)}</span>${pctLine}</td>`;
+      }
     }
     html += '</tr>';
   }
@@ -645,13 +562,14 @@ function buildTable(byDay) {
 
 // ---------- init ----------
 document.addEventListener('DOMContentLoaded', () => {
-  loadData();
-  // Login button
+  // Nothing is fetched until a code is submitted — ALTA validates access.
+  const input = document.getElementById('loginInput');
+  input.disabled = false;
+  input.focus();
   document.getElementById('loginBtn').addEventListener('click', handleLogin);
-  document.getElementById('loginInput').addEventListener('keydown', (e) => {
+  input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') handleLogin();
   });
-  // Logout button
   const logoutBtn = document.getElementById('logoutBtn');
   if (logoutBtn) logoutBtn.addEventListener('click', handleLogout);
 });
