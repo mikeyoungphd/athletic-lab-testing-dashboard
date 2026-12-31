@@ -4,9 +4,8 @@
    Font: Exo (Google Fonts)
    ============================================================ */
 
-/* ---- CSS variables / theme ---- */
-:root,
-[data-theme='light'] {
+/* ---- CSS variables / theme (light only) ---- */
+:root {
   --crimson: #9C1B20;
   --crimson-dark: #7a1418;
   --slate: #2D4C62;
@@ -22,26 +21,6 @@
   --border: #d4d4d1;
   --shadow: 0 2px 8px rgba(0,0,0,0.06);
   --shadow-md: 0 4px 16px rgba(0,0,0,0.08);
-  --radius: 8px;
-  --radius-sm: 6px;
-}
-
-[data-theme='dark'] {
-  --crimson: #c93a40;
-  --crimson-dark: #a52a30;
-  --slate: #6a9ab8;
-  --gold: #e0a820;
-  --bg: #141413;
-  --surface: #1e1d1c;
-  --surface-alt: #252422;
-  --surface-offset: #2a2927;
-  --text: #e0dedc;
-  --text-muted: #9a9a97;
-  --text-faint: #6a6a67;
-  --line: #333231;
-  --border: #3a3938;
-  --shadow: 0 2px 8px rgba(0,0,0,0.3);
-  --shadow-md: 0 4px 16px rgba(0,0,0,0.4);
   --radius: 8px;
   --radius-sm: 6px;
 }
@@ -98,18 +77,6 @@ a:hover { text-decoration: underline; }
 }
 .athlete-select:hover { background: rgba(255,255,255,0.2); }
 .athlete-select option { color: #1a1a18; background: var(--surface); }
-
-.theme-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px; height: 36px;
-  border-radius: var(--radius-sm);
-  color: #fff;
-  opacity: 0.7;
-  transition: opacity 0.18s, background 0.18s;
-}
-.theme-toggle:hover { opacity: 1; background: rgba(255,255,255,0.15); }
 
 .print-btn {
   display: flex;
@@ -278,6 +245,67 @@ main {
 .explainer-card p:last-child { margin-bottom: 0; }
 @media (max-width: 920px) {
   .profile-section { grid-template-columns: 1fr; }
+}
+
+/* ---- responsive header (wrap below the 1-column layout breakpoint) ---- */
+@media (max-width: 920px) {
+  .topbar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 52px;
+    padding: 8px 16px;
+    gap: 8px;
+  }
+  .brand { flex: 1 1 auto; min-width: 0; gap: 10px; }
+  .brand-text { min-width: 0; overflow: hidden; }
+  .logo { height: 28px; }
+  .brand-name {
+    font-size: 13.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .controls {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ctl-label { display: none; }
+  .athlete-select {
+    min-width: 0;
+    flex: 1 1 auto;
+    max-width: 320px;
+    font-size: 13px;
+    padding: 6px 8px;
+  }
+  .athlete-label {
+    font-size: 13px;
+    padding: 6px 8px;
+    max-width: 50%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* ---- mobile ---- */
+@media (max-width: 640px) {
+  .topbar { padding: 8px 12px; }
+  .logo { height: 26px; }
+  .print-btn span, .logout-btn span { display: none; }
+  .print-btn, .logout-btn { padding: 6px 10px; }
+
+  main { padding: 12px 12px 32px; }
+  .status-line { padding: 8px 12px; }
+  .chart-wrap { height: 260px; }
+  .spider-wrap { height: 320px; }
+  .explainer-card { padding: 12px 14px; }
+  .test-desc-grid { grid-template-columns: 1fr; padding: 0 12px 12px; }
+  .test-info-header { padding: 10px 12px; }
+  .test-learn-more { padding: 8px 12px 12px; }
+  .footnote { font-size: 11px; }
+  .table-title { font-size: 13px; }
 }
 
 /* ---- table section ---- */
@@ -511,7 +539,7 @@ main {
   html, body { background: #fff; width: 100%; height: 100%; overflow: hidden; }
 
   .controls, .status-line, .footnote, .error-banner, .footer,
-  .test-info, .profile-section, .theme-toggle, .print-btn, .logout-btn, .login-screen { display: none !important; }
+  .test-info, .profile-section, .print-btn, .logout-btn, .login-screen { display: none !important; }
 
   .print-athlete { display: block; font-size: 13px; font-weight: 700; margin-top: 2px; }
 

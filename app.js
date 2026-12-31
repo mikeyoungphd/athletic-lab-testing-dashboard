@@ -418,6 +418,13 @@ function buildSpider(spider) {
   }
   if (section) section.style.display = '';
   const cc = chartColors();
+  // On narrow cards, shrink the ray labels and reserve horizontal layout
+  // padding so long category names are never clipped at the canvas edge.
+  const card = canvas.closest('.chart-card');
+  const avail = card ? card.clientWidth : window.innerWidth;
+  const narrow = avail < 560;
+  const labelFont = narrow ? 10 : 11;
+  const pad = narrow ? Math.round(avail * 0.17) : 0;
   spiderChart = new Chart(canvas.getContext('2d'), {
     type: 'radar',
     data: {
@@ -436,6 +443,7 @@ function buildSpider(spider) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      layout: { padding: { left: pad, right: pad } },
       plugins: {
         legend: { display: false },
         tooltip: { callbacks: { label: ctx => ordinal(ctx.parsed.r) + ' percentile (exact age)' } },
@@ -446,7 +454,7 @@ function buildSpider(spider) {
           ticks: { stepSize: 25, backdropColor: 'transparent', color: cc.ticks, font: { size: 10 } },
           grid: { color: cc.grid },
           angleLines: { color: cc.grid },
-          pointLabels: { color: cc.legendText, font: { size: 11, weight: 600 } },
+          pointLabels: { color: cc.legendText, font: { size: labelFont, weight: 600 } },
         },
       },
     },
@@ -497,12 +505,11 @@ function render() {
 
 // Theme-aware chart colors
 function chartColors() {
-  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
   return {
-    grid: isDark ? '#333231' : '#f0f1f3',
-    ticks: isDark ? '#9a9a97' : '#6b7280',
-    axisTitle: isDark ? '#6a9ab8' : SLATE,
-    legendText: isDark ? '#e0dedc' : '#374151',
+    grid: '#f0f1f3',
+    ticks: '#6b7280',
+    axisTitle: SLATE,
+    legendText: '#374151',
   };
 }
 
@@ -698,27 +705,16 @@ function buildTable(byDay) {
   tbl.innerHTML = html;
 }
 
-// ---------- dark mode toggle ----------
-(function () {
-  const t = document.querySelector('[data-theme-toggle]');
-  const r = document.documentElement;
-  let d = matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
-  r.setAttribute('data-theme', d);
-  if (t) {
-    t.addEventListener('click', () => {
-      d = d === 'dark' ? 'light' : 'dark';
-      r.setAttribute('data-theme', d);
-      t.setAttribute('aria-label', 'Switch to ' + (d === 'dark' ? 'light' : 'dark') + ' mode');
-      t.innerHTML = d === 'dark'
-        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'
-        : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>';
-      if (currentAthlete) render();
-    });
-  }
-})();
-
 // ---------- init ----------
 document.addEventListener('DOMContentLoaded', () => {
+  // Re-render on resize (debounced) so the radar's label padding adapts
+  // when the card width changes (rotation, window resize).
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { if (currentAthlete) render(); }, 300);
+  });
+
   // Nothing is fetched until a code is submitted — ALTA validates access.
   const input = document.getElementById('loginInput');
   input.disabled = false;
