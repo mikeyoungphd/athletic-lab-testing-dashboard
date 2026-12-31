@@ -578,7 +578,24 @@ main {
   html, body { background: #fff; width: 100%; height: 100%; overflow: hidden; }
 
   .controls, .status-line, .footnote, .error-banner, .footer,
-  .test-info, .profile-section, .print-btn, .logout-btn, .login-screen { display: none !important; }
+  .test-info, .print-btn, .logout-btn, .login-screen { display: none !important; }
+
+  /* Print-friendly profile: only the open accordion (+ trends block) prints,
+     compactly, above the charts. The radar card itself stays screen-only. */
+  .profile-section { display: block !important; margin: 0 0 6px 0; }
+  .spider-card { display: none !important; }
+  .explainer-card { border: none; box-shadow: none; padding: 0; border-radius: 0; overflow: visible; }
+  .explainer-title { font-size: 10px; margin-bottom: 2px; }
+  .ai-block { background: none; padding: 1px 0 1px 8px; margin: 0 0 3px 0; border-left: 2px solid var(--crimson); border-radius: 0; }
+  .ai-block .explainer-sub { font-size: 7.5px; margin: 0 0 1px 0; }
+  .ai-block p { font-size: 9px; line-height: 1.35; }
+  .exp-acc:not(.open) { display: none !important; }
+  .exp-acc { border: none; }
+  .exp-acc-header { padding: 0 0 1px 0; font-size: 7.5px; }
+  .exp-acc-header .chevron { display: none; }
+  .exp-acc.open .exp-acc-body { max-height: none; overflow: visible; }
+  .exp-acc-body .ai-block { margin-bottom: 0; }
+  .exp-acc-body > p { font-size: 9px; line-height: 1.35; margin: 0 0 2px 0; }
 
   .print-athlete { display: block; font-size: 13px; font-weight: 700; margin-top: 2px; }
 
