@@ -769,6 +769,19 @@ function buildTable(byDay) {
 
 // ---------- init ----------
 document.addEventListener('DOMContentLoaded', () => {
+  // Exclusive accordions in the profile explainer: opening one closes the
+  // others, and the 12-Week Summary pane is always the default open one —
+  // closing another pane returns to it, and the summary cannot be closed.
+  const summary = document.getElementById('summaryAcc');
+  const accs = [...document.querySelectorAll('.explainer-card .exp-acc')];
+  for (const acc of accs) {
+    acc.querySelector('.exp-acc-header').addEventListener('click', () => {
+      const isOpen = acc.classList.contains('open');
+      accs.forEach(a => a.classList.remove('open'));
+      (isOpen && acc !== summary ? summary : acc).classList.add('open');
+    });
+  }
+
   // Re-render on resize (debounced) so the radar's label padding adapts
   // when the card width changes (rotation, window resize).
   let resizeTimer = null;

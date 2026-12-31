@@ -256,7 +256,7 @@ main {
 .ai-block p { margin: 0; font-size: 13px; }
 .ai-block[hidden] { display: none; }
 
-/* collapsed explanation accordions */
+/* collapsed accordions — one open at a time, 12-Week Summary default */
 .exp-acc { border-top: 1px solid var(--line); }
 .exp-acc:last-child { border-bottom: 1px solid var(--line); }
 .exp-acc-header {
@@ -280,7 +280,8 @@ main {
   transition: max-height 0.3s ease;
 }
 .exp-acc.open .exp-acc-body { max-height: 500px; }
-.exp-acc-body p { margin: 0 0 12px 0; font-size: 12.5px; line-height: 1.5; color: var(--text-muted); }
+.exp-acc-body > p { margin: 0 0 12px 0; font-size: 12.5px; line-height: 1.5; color: var(--text-muted); }
+.exp-acc-body .ai-block { margin-bottom: 12px; }
 @media (max-width: 920px) {
   .profile-section { grid-template-columns: 1fr; }
 }
