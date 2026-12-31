@@ -15,14 +15,16 @@ const GOLD = '#C8920D';
 const CRIMSON_DK = '#7A1418';
 const STEEL = '#5E86A5';
 
-// ---- exercise → metric mapping (display names match ALTA's exercise field) ----
+// ---- exercise → metric mapping ----
 // agg: 'max' = higher is better (power), 'min' = lower is better (time).
 // chart: null = data table only, no chart (Nordic Curl, Medicine Ball Slam).
+// Display names are standardized (Push-up, Pull-up); exerciseKey() maps any
+// feed variation (Pushup, Push Up Test, Pullup, Pull-Up, …) onto the keys.
 const EXERCISES = [
   { key: 'Reactive Strength Index',  display: 'Reactive Strength Index',   agg: 'max', unit: '',      chart: 1, axis: 'y',  color: RED,   dp: 2 },
   { key: 'Vertical Jump',            display: 'Vertical Jump',            agg: 'max', unit: 'cm',    chart: 1, axis: 'y1', color: SLATE, dp: 2 },
-  { key: 'Push Up',                  display: 'Push Up',                  agg: 'max', unit: 'reps',  chart: 2, axis: 'y',  color: RED,   dp: 0 },
-  { key: 'Pull-up Test',             display: 'Pull-up Test',             agg: 'max', unit: 'reps',  chart: 2, axis: 'y',  color: SLATE, dp: 0 },
+  { key: 'Push Up',                  display: 'Push-up',                  agg: 'max', unit: 'reps',  chart: 2, axis: 'y',  color: RED,   dp: 0 },
+  { key: 'Pull-up Test',             display: 'Pull-up',                  agg: 'max', unit: 'reps',  chart: 2, axis: 'y',  color: SLATE, dp: 0 },
   { key: '5-10-5 Right',            display: '5-10-5 Right',             agg: 'min', unit: 'sec',   chart: 3, axis: 'y',  color: RED,   dp: 2 },
   { key: '5-10-5 Left',             display: '5-10-5 Left',              agg: 'min', unit: 'sec',   chart: 3, axis: 'y',  color: SLATE, dp: 2 },
   { key: '30m Sprint',               display: '30m Sprint',               agg: 'min', unit: 'sec',   chart: 3, axis: 'y',  color: GOLD,  dp: 2 },
@@ -114,6 +116,9 @@ function exerciseKey(exName, variant) {
   if (/med(icine)?\s*ball/i.test(exName) && /slam/i.test(exName)) {
     return 'Medicine Ball Slam';
   }
+  // Standardize push-up / pull-up naming (Pushup, Push Up Test, Pullup, Pull-Up, …)
+  if (/push[\s-]?ups?\b/i.test(exName)) return 'Push Up';
+  if (/pull[\s-]?ups?\b/i.test(exName)) return 'Pull-up Test';
   return exName;
 }
 
