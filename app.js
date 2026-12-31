@@ -116,26 +116,61 @@ function exerciseKey(exName, variant) {
 }
 
 function mapRows(rows) {
-  const recs = [];
+  // First pass: normalize raw rows
+  const raws = [];
   for (const row of rows) {
     const athlete = (row.athlete_name || '').trim();
     if (!athlete) continue;
     const ts = parseDate(row.completed_date);
     if (ts == null) continue;
-    const exKey = exerciseKey(row.exercise, row.variant);
-    const ex = EXERCISES.find(e => e.key === exKey);
-    if (!ex) continue; // unknown test — skip rather than guess semantics
     const val = Number(row.value);
     if (!isFinite(val)) continue;
-    recs.push({
+    raws.push({
       athlete,
       ts,
-      ex: ex.display,
+      rawEx: row.exercise,
+      variant: String(row.variant || '').trim(),
       val,
-      variant: String(row.variant || ''),
-      unit: row.unit || ex.unit,
+      unit: row.unit || '',
       pct: row.percentile == null ? null : Number(row.percentile),
       agpct: row.age_group_percentile == null ? null : Number(row.age_group_percentile),
+    });
+  }
+
+  // Direction recovery: when an athlete's entire 5-10-5 session on a test day
+  // arrives without Right/Left labels, assign Left to the first results and
+  // Right to the second (per Mike's convention). Sessions that carry any
+  // labeled row are left untouched — never overwrite real directions.
+  const unlabeledGroups = {};
+  const labeledGroups = new Set();
+  for (const r of raws) {
+    if (!/5-10-5/i.test(r.rawEx)) continue;
+    const k = r.athlete + '|' + r.ts;
+    if (r.variant === 'Right' || r.variant === 'Left') labeledGroups.add(k);
+    else (unlabeledGroups[k] = unlabeledGroups[k] || []).push(r);
+  }
+  for (const k of Object.keys(unlabeledGroups)) {
+    if (labeledGroups.has(k)) continue; // partially labeled session — don't guess
+    const grp = unlabeledGroups[k];
+    const nLeft = Math.ceil(grp.length / 2);
+    grp.forEach((r, i) => { r.variant = i < nLeft ? 'Left' : 'Right'; });
+  }
+
+  // Second pass: map to exercises
+  const recs = [];
+  for (const r of raws) {
+    const exKey = exerciseKey(r.rawEx, r.variant);
+    const ex = EXERCISES.find(e => e.key === exKey);
+    if (!ex) continue; // unknown test — skip rather than guess semantics
+    recs.push({
+      athlete: r.athlete,
+      ts: r.ts,
+      ex: ex.display,
+      val: r.val,
+      variant: r.variant,
+      unit: r.unit || ex.unit,
+      pct: r.pct,
+      agpct: r.agpct,
     });
   }
   return recs;
