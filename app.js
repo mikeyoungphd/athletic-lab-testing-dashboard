@@ -340,10 +340,24 @@ function linreg(points) {
   return { slope, intercept };
 }
 
+function layoutCharts() {
+  const grid = document.querySelector('.charts-grid');
+  if (!grid) return;
+  const cards = [...grid.querySelectorAll('.chart-card')];
+  const visible = cards.filter(c => c.style.display !== 'none');
+  for (const c of cards) c.style.gridColumn = '';
+  // Fill space responsively: when an odd number of charts is shown,
+  // the trailing chart spans the full row so no space is left empty.
+  if (visible.length && visible.length % 2 === 1) {
+    visible[visible.length - 1].style.gridColumn = '1 / -1';
+  }
+}
+
 function render() {
   if (!currentAthlete) return;
   const byDay = aggByDay(currentAthlete);
   for (let c = 1; c <= 4; c++) buildChart(c, byDay);
+  layoutCharts();
   buildTable(byDay);
   const pa = document.getElementById('printAthlete');
   if (pa) pa.textContent = currentAthlete;

@@ -205,13 +205,16 @@ main {
 }
 
 /* ---- charts grid ---- */
-/* Auto-fit so charts fill available space: 2x2 with all four charts,
-   and the grid reflows (charts widen) when a chart is hidden for lack of data. */
+/* Two-column grid; charts without data are hidden and the remaining
+   charts refill the space (an odd trailing chart spans the full width). */
 .charts-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   margin-bottom: 20px;
+}
+@media (max-width: 920px) {
+  .charts-grid { grid-template-columns: 1fr; }
 }
 .chart-card {
   background: var(--surface);
@@ -462,7 +465,7 @@ main {
 
   html, body { background: #fff; width: 100%; height: 100%; overflow: hidden; }
 
-  .controls, .status-line, .footnote, .error-banner, .no-data, .footer,
+  .controls, .status-line, .footnote, .error-banner, .footer,
   .test-info, .theme-toggle, .print-btn, .logout-btn, .login-screen { display: none !important; }
 
   .print-athlete { display: block; font-size: 13px; font-weight: 700; margin-top: 2px; }
