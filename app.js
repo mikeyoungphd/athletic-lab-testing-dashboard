@@ -264,16 +264,29 @@ function buildDropdown() {
   if (label) label.style.display = 'none';
   document.querySelector('label[for="athlete"]').style.display = '';
 
-  const og = document.createElement('optgroup');
-  og.label = 'Scholastic & Prep athletes';
-  for (const a of ALL_ATHLETES) {
-    const o = document.createElement('option');
-    o.value = a; o.textContent = a;
-    og.appendChild(o);
+  // Tiered dropdown: Active = tested in the past 5 weeks; Archived = no
+  // results in that window. Both tiers are alphabetical.
+  const cutoff = Date.now() - 5 * 7 * 86400000;
+  const activeSet = new Set();
+  for (const r of RAW) {
+    if (r.ts >= cutoff) activeSet.add(r.athlete);
   }
-  sel.appendChild(og);
+  const active = ALL_ATHLETES.filter(a => activeSet.has(a));
+  const archived = ALL_ATHLETES.filter(a => !activeSet.has(a));
+  const tiers = [['Active', active], ['Archived', archived]];
+  for (const [label, names] of tiers) {
+    if (!names.length) continue;
+    const og = document.createElement('optgroup');
+    og.label = label;
+    for (const a of names) {
+      const o = document.createElement('option');
+      o.value = a; o.textContent = a;
+      og.appendChild(o);
+    }
+    sel.appendChild(og);
+  }
 
-  currentAthlete = ALL_ATHLETES[0] || null;
+  currentAthlete = active[0] || archived[0] || null;
   if (currentAthlete) sel.value = currentAthlete;
   sel.removeEventListener('change', onAthleteChange);
   sel.addEventListener('change', onAthleteChange);
@@ -374,9 +387,10 @@ function layoutCharts() {
 // ---------- spider (radar) profile ----------
 let spiderChart = null;
 
-// Percentile profile from the past 13 weeks only: for each category, take each
-// test's most recent weekly result inside the window that carries an exact-age
-// percentile, then average the percentiles across the category's tests.
+// Percentile profile from the trailing testing window (13 calendar weeks, the
+// 3 most recent testing cycles, labeled "past 12 weeks" on the page): for each
+// category, take each test's most recent weekly result inside the window that
+// carries an exact-age percentile, then average the percentiles.
 function spiderStats(byDay) {
   const cutoff = Date.now() - 13 * 7 * 86400000;
   const cats = [];
@@ -461,20 +475,20 @@ function buildSpider(spider) {
   });
 }
 
-// Auto-generated narrative from the same 13-week window as the spider chart.
+// Auto-generated narrative from the same trailing window as the spider chart.
 function buildSummary(name, spider) {
   const el = document.getElementById('aiSummary');
   if (!el) return;
   const cats = spider.cats;
   if (!cats.length) {
-    el.textContent = `${name} has no age-graded test results in the past 13 weeks, so no performance profile can be drawn yet.`;
+    el.textContent = `${name} has no age-graded test results in the past 12 weeks, so no performance profile can be drawn yet.`;
     return;
   }
   const sorted = [...cats].sort((a, b) => b.pct - a.pct);
   const top = sorted[0];
   const bottom = sorted[sorted.length - 1];
   const parts = [];
-  parts.push(`Over the past 13 weeks, ${name} has age-graded results in ${cats.length} of 6 performance categories (${cats.map(c => c.label).join(', ')}), from ${spider.tests} graded ${spider.tests === 1 ? 'test' : 'tests'} across ${spider.weeks} testing ${spider.weeks === 1 ? 'week' : 'weeks'}.`);
+  parts.push(`Over the past 12 weeks (3 testing cycles), ${name} has age-graded results in ${cats.length} of 6 performance categories (${cats.map(c => c.label).join(', ')}), from ${spider.tests} graded ${spider.tests === 1 ? 'test' : 'tests'} across ${spider.weeks} testing ${spider.weeks === 1 ? 'week' : 'weeks'}.`);
   if (cats.length === 1) {
     parts.push(`${top.label} is the only graded category, ranking in the ${ordinal(top.pct)} percentile against same-age, same-sex athletes.`);
   } else {
