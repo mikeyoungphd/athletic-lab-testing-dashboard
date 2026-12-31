@@ -42,6 +42,18 @@ const CHART_DEFS = {
   4: { title: 'Max Strength',                  dual: false, yL: 'Weight (kg)',   yR: null },
 };
 
+// ---- spider chart categories (percentile-based profile, past 13 weeks) ----
+// Each ray averages the exact-age percentiles of its tests; a ray is only
+// shown when at least one of its tests has a graded result in the window.
+const SPIDER_CATEGORIES = [
+  { label: 'Lower Body Strength',  tests: ['Back Squat 1RM', 'Power Clean 1RM'] },
+  { label: 'Upper Body Strength',  tests: ['Barbell Bench Press 1RM'] },
+  { label: 'Upper Body Endurance', tests: ['Push-up', 'Pull-up'] },
+  { label: 'Power & Elasticity',   tests: ['Reactive Strength Index', 'Vertical Jump'] },
+  { label: 'Speed',                tests: ['30m Sprint'] },
+  { label: 'Change of Direction',  tests: ['5-10-5 Right', '5-10-5 Left'] },
+];
+
 let RAW = null;             // mapped ALTA rows: { athlete, ts, ex, val, pct, agpct, variant, unit }
 let ALL_ATHLETES = [];      // athletes present in the current response (sorted)
 let charts = {};
@@ -228,6 +240,7 @@ function handleLogout() {
   document.getElementById('main').hidden = true;
   document.getElementById('datatable').innerHTML = '';
   for (const k of Object.keys(charts)) { if (charts[k]) { charts[k].destroy(); charts[k] = null; } }
+  if (spiderChart) { spiderChart.destroy(); spiderChart = null; }
   input.focus();
 }
 
@@ -358,9 +371,123 @@ function layoutCharts() {
   }
 }
 
+// ---------- spider (radar) profile ----------
+let spiderChart = null;
+
+// Percentile profile from the past 13 weeks only: for each category, take each
+// test's most recent weekly result inside the window that carries an exact-age
+// percentile, then average the percentiles across the category's tests.
+function spiderStats(byDay) {
+  const cutoff = Date.now() - 13 * 7 * 86400000;
+  const cats = [];
+  let testCount = 0;
+  const weekSet = new Set();
+  for (const cat of SPIDER_CATEGORIES) {
+    const pcts = [];
+    for (const t of cat.tests) {
+      const dm = byDay[t];
+      if (!dm) continue;
+      let best = null;
+      for (const k of Object.keys(dm)) {
+        const e = dm[k];
+        if (e.ts < cutoff) continue;
+        weekSet.add(weekKey(e.ts));
+        if (e.pct == null) continue;
+        if (!best || e.ts > best.ts) best = e;
+      }
+      if (best) { pcts.push(best.pct); testCount++; }
+    }
+    if (pcts.length) {
+      cats.push({
+        label: cat.label,
+        pct: Math.round(pcts.reduce((s, p) => s + p, 0) / pcts.length),
+        tests: pcts.length,
+      });
+    }
+  }
+  return { cats, tests: testCount, weeks: weekSet.size };
+}
+
+function buildSpider(spider) {
+  const section = document.getElementById('spiderSection');
+  const canvas = document.getElementById('spiderChart');
+  if (spiderChart) { spiderChart.destroy(); spiderChart = null; }
+  if (!spider.cats.length || !canvas) {
+    if (section) section.style.display = 'none';
+    return;
+  }
+  if (section) section.style.display = '';
+  const cc = chartColors();
+  spiderChart = new Chart(canvas.getContext('2d'), {
+    type: 'radar',
+    data: {
+      labels: spider.cats.map(c => c.label),
+      datasets: [{
+        label: 'Age-graded percentile',
+        data: spider.cats.map(c => c.pct),
+        backgroundColor: 'rgba(156, 27, 32, 0.18)',
+        borderColor: RED,
+        borderWidth: 2,
+        pointBackgroundColor: RED,
+        pointBorderColor: '#fff',
+        pointRadius: 4,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ordinal(ctx.parsed.r) + ' percentile (exact age)' } },
+      },
+      scales: {
+        r: {
+          min: 0, max: 100,
+          ticks: { stepSize: 25, backdropColor: 'transparent', color: cc.ticks, font: { size: 10 } },
+          grid: { color: cc.grid },
+          angleLines: { color: cc.grid },
+          pointLabels: { color: cc.legendText, font: { size: 11, weight: 600 } },
+        },
+      },
+    },
+  });
+}
+
+// Auto-generated narrative from the same 13-week window as the spider chart.
+function buildSummary(name, spider) {
+  const el = document.getElementById('aiSummary');
+  if (!el) return;
+  const cats = spider.cats;
+  if (!cats.length) {
+    el.textContent = `${name} has no age-graded test results in the past 13 weeks, so no performance profile can be drawn yet.`;
+    return;
+  }
+  const sorted = [...cats].sort((a, b) => b.pct - a.pct);
+  const top = sorted[0];
+  const bottom = sorted[sorted.length - 1];
+  const parts = [];
+  parts.push(`Over the past 13 weeks, ${name} has age-graded results in ${cats.length} of 6 performance categories (${cats.map(c => c.label).join(', ')}), from ${spider.tests} graded ${spider.tests === 1 ? 'test' : 'tests'} across ${spider.weeks} testing ${spider.weeks === 1 ? 'week' : 'weeks'}.`);
+  if (cats.length === 1) {
+    parts.push(`${top.label} is the only graded category, ranking in the ${ordinal(top.pct)} percentile against same-age, same-sex athletes.`);
+  } else {
+    parts.push(`Their strongest category is ${top.label} (${ordinal(top.pct)} percentile), while ${bottom.label} is currently the lowest (${ordinal(bottom.pct)} percentile).`);
+    if (cats.length >= 3) {
+      parts.push(`${sorted[1].label} ranks next at the ${ordinal(sorted[1].pct)} percentile.`);
+    }
+  }
+  const missing = SPIDER_CATEGORIES.filter(c => !cats.some(x => x.label === c.label)).map(c => c.label);
+  if (missing.length) {
+    parts.push(`No graded results are available for ${missing.length === 1 ? missing[0] : missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1]} in this window, so ${missing.length === 1 ? 'that ray is' : 'those rays are'} omitted from the chart.`);
+  }
+  el.textContent = parts.join(' ');
+}
+
 function render() {
   if (!currentAthlete) return;
   const byDay = aggByDay(currentAthlete);
+  const spider = spiderStats(byDay);
+  buildSpider(spider);
+  buildSummary(currentAthlete, spider);
   for (let c = 1; c <= 4; c++) buildChart(c, byDay);
   layoutCharts();
   buildTable(byDay);

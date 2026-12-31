@@ -109,15 +109,25 @@
               <h4>Pull-up Test</h4>
               <p>Assesses relative upper-body pulling strength and muscular endurance. From a dead hang with an overhand grip, the athlete pulls until the chin clears the bar, then lowers to full arm extension. Repetitions are counted with no time limit.</p>
             </div>
-            <div class="test-desc-card">
-              <h4>Age-Graded Percentiles</h4>
-              <p>Every result is graded against Athletic Lab's normative standards for athletes of the same age and sex. A percentile shows how a result compares to those athletes: a 62nd percentile means the result equals or beats 62% of same-age, same-sex performers. Two numbers are shown with each result — the first grades against the athlete's exact age (12–19), and the second (AG) against their age group (under-14 or 14+). A blank space means no standard is available for that test and age; strength standards begin at age 14. The standards are built from published athletic performance data and fitted to Athletic Lab's own testing results.</p>
-            </div>
           </div>
           <a href="https://www.athleticlab.com/services/sport-performance/scholastic-testing/" target="_blank" rel="noopener" class="test-learn-more">
             Learn more about all Athletic Lab sports performance testing protocols
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
           </a>
+        </div>
+      </section>
+
+      <section class="profile-section" id="spiderSection">
+        <div class="chart-card spider-card">
+          <div class="chart-title">Performance Profile — Past 13 Weeks</div>
+          <div class="spider-wrap"><canvas id="spiderChart"></canvas></div>
+        </div>
+        <div class="explainer-card">
+          <div class="explainer-title">Reading the Performance Profile</div>
+          <p><strong>How the chart works.</strong> The profile chart plots the athlete's age-graded percentile in each of six performance categories — Lower Body Strength, Upper Body Strength, Upper Body Endurance, Power &amp; Elasticity, Speed, and Change of Direction. Only tests from the past 13 weeks are used, and each ray is based on the most recent graded result for every test in that window. When a category has more than one test (for example, Lower Body Strength averages Back Squat and Power Clean), their percentiles are averaged. Rays without a graded result in the window are not shown. Further from the center means a higher percentile against same-age, same-sex athletes.</p>
+          <p><strong>Age &amp; sex-graded percentiles.</strong> Every result is graded against Athletic Lab's normative standards for athletes of the same age and sex. A percentile shows how a result compares to those athletes: a 62nd percentile means the result equals or beats 62% of same-age, same-sex performers. Two numbers are shown with each result in the table and charts — the first grades against the athlete's exact age (12–19), and the second (AG) against their age group (under-14 or 14+). The profile chart uses the exact-age percentile. A blank space means no standard is available for that test and age; strength standards begin at age 14. The standards are built from published athletic performance data and fitted to Athletic Lab's own testing results.</p>
+          <div class="explainer-sub">13-Week Summary</div>
+          <p id="aiSummary"></p>
         </div>
       </section>
 
@@ -145,7 +155,7 @@
         <div class="table-scroll">
           <table id="datatable"></table>
         </div>
-        <div class="footnote">When multiple tests fall in one calendar week (Mon-Sun), only the best result for that week is shown (max for RSI / Vertical Jump / Push-up / Pull-up / Nordic / Med Ball Slam / 1RM lifts; min time for 5-10-5 Right, 5-10-5 Left &amp; 30m). Values beyond 2 SD from an athlete's own norm for an exercise are excluded. Dates indicate the Monday of the test week. Percentiles beneath each value compare against the athlete's exact age and the age group (AG: U14 or 14+); see About These Tests above for how age grading works.</div>
+        <div class="footnote">When multiple tests fall in one calendar week (Mon-Sun), only the best result for that week is shown (max for RSI / Vertical Jump / Push-up / Pull-up / Nordic / Med Ball Slam / 1RM lifts; min time for 5-10-5 Right, 5-10-5 Left &amp; 30m). Values beyond 2 SD from an athlete's own norm for an exercise are excluded. Dates indicate the Monday of the test week. Percentiles beneath each value compare against the athlete's exact age and the age group (AG: U14 or 14+); see Reading the Performance Profile above for how age grading works.</div>
       </section>
     </main>
 
