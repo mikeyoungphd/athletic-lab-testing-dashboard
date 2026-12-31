@@ -121,12 +121,32 @@
         </div>
         <div class="explainer-card">
           <div class="explainer-title">Reading the Performance Profile</div>
-          <p><strong>How the chart works.</strong> The profile chart plots the athlete's age-graded percentile in six performance categories. Only tests from the past 12 weeks are used, and each ray is based on the best graded result for every test in that window. When a category has more than one test (for example, Lower Body Strength averages Back Squat and Power Clean), their percentiles are averaged. Rays without a graded result are not shown; further from the center means a higher percentile against same-age, same-sex athletes.</p>
-          <p><strong>Age &amp; sex-graded percentiles.</strong> Every result is graded against Athletic Lab's normative standards for athletes of the same age and sex — a 62nd percentile means the result equals or beats 62% of same-age, same-sex performers. Two numbers are shown with each result in the table and charts: the first grades against the athlete's exact age (12–19), the second (AG) against their age group (under-14 or 14+). The profile chart uses the exact-age percentile. A blank means no standard exists for that test and age; strength standards begin at 14. Standards are built from published athletic performance data fitted to Athletic Lab's own testing results.</p>
-          <div class="explainer-sub">12-Week Summary</div>
-          <p id="aiSummary"></p>
-          <div class="explainer-sub" id="trendsSub" hidden>Performance Trends</div>
-          <p id="aiTrends" hidden></p>
+          <div class="ai-block">
+            <div class="explainer-sub">12-Week Summary</div>
+            <p id="aiSummary"></p>
+          </div>
+          <div class="ai-block" id="trendsBlock" hidden>
+            <div class="explainer-sub" id="trendsSub">Performance Trends</div>
+            <p id="aiTrends"></p>
+          </div>
+          <div class="exp-acc" onclick="this.classList.toggle('open')">
+            <div class="exp-acc-header">
+              <span>How the chart works</span>
+              <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </div>
+            <div class="exp-acc-body">
+              <p>The profile chart plots the athlete's age-graded percentile in six performance categories. Only tests from the past 12 weeks are used, and each ray is based on the best graded result for every test in that window. When a category has more than one test (for example, Lower Body Strength averages Back Squat and Power Clean), their percentiles are averaged. Rays without a graded result are not shown; further from the center means a higher percentile against same-age, same-sex athletes.</p>
+            </div>
+          </div>
+          <div class="exp-acc" onclick="this.classList.toggle('open')">
+            <div class="exp-acc-header">
+              <span>Age &amp; sex-graded percentiles</span>
+              <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </div>
+            <div class="exp-acc-body">
+              <p>Every result is graded against Athletic Lab's normative standards for athletes of the same age and sex — a 62nd percentile means the result equals or beats 62% of same-age, same-sex performers. Two numbers are shown with each result in the table and charts: the first grades against the athlete's exact age (12–19), the second (AG) against their age group (under-14 or 14+). The profile chart uses the exact-age percentile. A blank means no standard exists for that test and age; strength standards begin at 14. Standards are built from published athletic performance data fitted to Athletic Lab's own testing results.</p>
+            </div>
+          </div>
         </div>
       </section>
 

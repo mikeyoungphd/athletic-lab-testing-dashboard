@@ -514,9 +514,9 @@ function buildSummary(name, spider) {
 // chart. Shown only when a test has at least two results in the window and at
 // least one test improved — negative trends are never highlighted.
 function buildTrends(byDay) {
-  const sub = document.getElementById('trendsSub');
+  const block = document.getElementById('trendsBlock');
   const el = document.getElementById('aiTrends');
-  if (!sub || !el) return;
+  if (!block || !el) return;
   const cutoff = Date.now() - 13 * 7 * 86400000;
   const ups = [];
   for (const ex of EXERCISES) {
@@ -535,13 +535,11 @@ function buildTrends(byDay) {
     }
   }
   if (!ups.length) {
-    sub.hidden = true;
-    el.hidden = true;
+    block.hidden = true;
     el.textContent = '';
     return;
   }
-  sub.hidden = false;
-  el.hidden = false;
+  block.hidden = false;
   // Largest relative improvement first
   ups.sort((a, b) => (b.delta / Math.abs(b.first.val || 1)) - (a.delta / Math.abs(a.first.val || 1)));
   const parts = ups.map(u => {
