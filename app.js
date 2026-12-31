@@ -389,8 +389,8 @@ let spiderChart = null;
 
 // Percentile profile from the trailing testing window (13 calendar weeks, the
 // 3 most recent testing cycles, labeled "past 12 weeks" on the page): for each
-// category, take each test's most recent weekly result inside the window that
-// carries an exact-age percentile, then average the percentiles.
+// category, take each test's BEST weekly result inside the window that carries
+// an exact-age percentile, then average the percentiles.
 function spiderStats(byDay) {
   const cutoff = Date.now() - 13 * 7 * 86400000;
   const cats = [];
@@ -401,13 +401,19 @@ function spiderStats(byDay) {
     for (const t of cat.tests) {
       const dm = byDay[t];
       if (!dm) continue;
+      const ex = EXERCISES.find(x => x.display === t);
       let best = null;
       for (const k of Object.keys(dm)) {
         const e = dm[k];
         if (e.ts < cutoff) continue;
         weekSet.add(weekKey(e.ts));
         if (e.pct == null) continue;
-        if (!best || e.ts > best.ts) best = e;
+        if (!best) { best = e; continue; }
+        // Best performance in the window (max for power, min for time)
+        const better = ex && ex.agg === 'min'
+          ? e.val < best.val || (e.val === best.val && e.ts > best.ts)
+          : e.val > best.val || (e.val === best.val && e.ts > best.ts);
+        if (better) best = e;
       }
       if (best) { pcts.push(best.pct); testCount++; }
     }
@@ -504,12 +510,56 @@ function buildSummary(name, spider) {
   el.textContent = parts.join(' ');
 }
 
+// Positive performance trends within the same trailing window as the spider
+// chart. Shown only when a test has at least two results in the window and at
+// least one test improved — negative trends are never highlighted.
+function buildTrends(byDay) {
+  const sub = document.getElementById('trendsSub');
+  const el = document.getElementById('aiTrends');
+  if (!sub || !el) return;
+  const cutoff = Date.now() - 13 * 7 * 86400000;
+  const ups = [];
+  for (const ex of EXERCISES) {
+    const dm = byDay[ex.display];
+    if (!dm) continue;
+    const entries = Object.values(dm).filter(e => e.ts >= cutoff);
+    if (entries.length < 2) continue;
+    entries.sort((a, b) => a.ts - b.ts);
+    const first = entries[0];
+    const last = entries[entries.length - 1];
+    const delta = Math.abs(last.val - first.val);
+    const improved = ex.agg === 'max' ? last.val > first.val : last.val < first.val;
+    // Only highlight improvements that are visible at the test's display precision
+    if (improved && Number(delta.toFixed(ex.dp)) > 0) {
+      ups.push({ ex, first, last, delta });
+    }
+  }
+  if (!ups.length) {
+    sub.hidden = true;
+    el.hidden = true;
+    el.textContent = '';
+    return;
+  }
+  sub.hidden = false;
+  el.hidden = false;
+  // Largest relative improvement first
+  ups.sort((a, b) => (b.delta / Math.abs(b.first.val || 1)) - (a.delta / Math.abs(a.first.val || 1)));
+  const parts = ups.map(u => {
+    const change = u.ex.agg === 'max'
+      ? `is up ${u.delta.toFixed(u.ex.dp)}${u.ex.unit ? ' ' + u.ex.unit : ''}`
+      : `is ${u.delta.toFixed(u.ex.dp)}${u.ex.unit ? ' ' + u.ex.unit : ''} faster`;
+    return `${u.ex.display} ${change} (from ${u.first.val.toFixed(u.ex.dp)}${u.ex.unit ? ' ' + u.ex.unit : ''} to ${u.last.val.toFixed(u.ex.dp)}${u.ex.unit ? ' ' + u.ex.unit : ''})`;
+  });
+  el.textContent = `${ups.length} ${ups.length === 1 ? 'test shows' : 'tests show'} improvement over the past 12 weeks: ${parts.join('; ')}.`;
+}
+
 function render() {
   if (!currentAthlete) return;
   const byDay = aggByDay(currentAthlete);
   const spider = spiderStats(byDay);
   buildSpider(spider);
   buildSummary(currentAthlete, spider);
+  buildTrends(byDay);
   for (let c = 1; c <= 4; c++) buildChart(c, byDay);
   layoutCharts();
   buildTable(byDay);
