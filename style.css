@@ -205,14 +205,13 @@ main {
 }
 
 /* ---- charts grid ---- */
+/* Auto-fit so charts fill available space: 2x2 with all four charts,
+   and the grid reflows (charts widen) when a chart is hidden for lack of data. */
 .charts-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
   gap: 16px;
   margin-bottom: 20px;
-}
-@media (max-width: 920px) {
-  .charts-grid { grid-template-columns: 1fr; }
 }
 .chart-card {
   background: var(--surface);
@@ -231,16 +230,7 @@ main {
   position: relative;
   height: 300px;
 }
-.no-data {
-  position: absolute;
-  top: 50%; left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 13px;
-  color: var(--text-faint);
-  font-weight: 500;
-}
-.no-data[hidden] { display: none; }
-.chart-card-wide { grid-column: 1 / -1; }
+.chart-card[hidden], .chart-card[style*="display: none"] { display: none; }
 
 /* ---- table section ---- */
 .table-section {

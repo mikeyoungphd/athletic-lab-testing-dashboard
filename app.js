@@ -17,29 +17,27 @@ const STEEL = '#5E86A5';
 
 // ---- exercise → metric mapping (display names match ALTA's exercise field) ----
 // agg: 'max' = higher is better (power), 'min' = lower is better (time).
-// chart 5 = the 1RM strength lifts; percentiles come from ALTA per result.
+// chart: null = data table only, no chart (Nordic Curl, Medicine Ball Slam).
 const EXERCISES = [
-  { key: 'Reactive Strength Index',  display: 'Reactive Strength Index',   agg: 'max', unit: '',     chart: 1, axis: 'y',  color: RED,         dp: 2 },
-  { key: 'Vertical Jump',            display: 'Vertical Jump',           agg: 'max', unit: 'cm',   chart: 1, axis: 'y1', color: SLATE,       dp: 2 },
-  { key: 'Push Up',                  display: 'Push Up',                 agg: 'max', unit: 'reps', chart: 2, axis: 'y',  color: RED,         dp: 0 },
-  { key: 'Pull-up Test',             display: 'Pull-up Test',            agg: 'max', unit: 'reps', chart: 2, axis: 'y',  color: SLATE,       dp: 0 },
-  { key: '5-10-5 Right',            display: '5-10-5 Right',            agg: 'min', unit: 'sec',  chart: 3, axis: 'y',  color: RED,         dp: 2 },
-  { key: '5-10-5 Left',             display: '5-10-5 Left',             agg: 'min', unit: 'sec',  chart: 3, axis: 'y',  color: SLATE,       dp: 2 },
-  { key: '30m Sprint',               display: '30m Sprint',             agg: 'min', unit: 'sec',  chart: 3, axis: 'y',  color: GOLD,        dp: 2 },
-  { key: 'Nordic Curl',              display: 'Nordic Curl',             agg: 'max', unit: 'sec',  chart: 4, axis: 'y',  color: RED,         dp: 2 },
-  { key: 'Back Squat 1RM',           display: 'Back Squat 1RM',          agg: 'max', unit: 'kg',   chart: 5, axis: 'y',  color: RED,         dp: 1 },
-  { key: 'Barbell Bench Press 1RM',  display: 'Barbell Bench Press 1RM', agg: 'max', unit: 'kg',   chart: 5, axis: 'y',  color: SLATE,       dp: 1 },
-  { key: 'Power Clean 1RM',          display: 'Power Clean 1RM',         agg: 'max', unit: 'kg',   chart: 5, axis: 'y',  color: GOLD,        dp: 1 },
-  { key: 'Front Squat 1RM',          display: 'Front Squat 1RM',         agg: 'max', unit: 'kg',   chart: 5, axis: 'y',  color: CRIMSON_DK,  dp: 1 },
-  { key: 'Barbell Push Press 1RM',   display: 'Barbell Push Press 1RM',  agg: 'max', unit: 'kg',   chart: 5, axis: 'y',  color: STEEL,       dp: 1 },
+  { key: 'Reactive Strength Index',  display: 'Reactive Strength Index',   agg: 'max', unit: '',      chart: 1, axis: 'y',  color: RED,   dp: 2 },
+  { key: 'Vertical Jump',            display: 'Vertical Jump',            agg: 'max', unit: 'cm',    chart: 1, axis: 'y1', color: SLATE, dp: 2 },
+  { key: 'Push Up',                  display: 'Push Up',                  agg: 'max', unit: 'reps',  chart: 2, axis: 'y',  color: RED,   dp: 0 },
+  { key: 'Pull-up Test',             display: 'Pull-up Test',             agg: 'max', unit: 'reps',  chart: 2, axis: 'y',  color: SLATE, dp: 0 },
+  { key: '5-10-5 Right',            display: '5-10-5 Right',             agg: 'min', unit: 'sec',   chart: 3, axis: 'y',  color: RED,   dp: 2 },
+  { key: '5-10-5 Left',             display: '5-10-5 Left',              agg: 'min', unit: 'sec',   chart: 3, axis: 'y',  color: SLATE, dp: 2 },
+  { key: '30m Sprint',               display: '30m Sprint',               agg: 'min', unit: 'sec',   chart: 3, axis: 'y',  color: GOLD,  dp: 2 },
+  { key: 'Nordic Curl',              display: 'Nordic Curl',              agg: 'max', unit: 'sec',   chart: null,          color: RED,   dp: 2 },
+  { key: 'Medicine Ball Slam',       display: 'Medicine Ball Slam',       agg: 'max', unit: 'watts', chart: null,          color: GOLD,  dp: 0 },
+  { key: 'Back Squat 1RM',           display: 'Back Squat 1RM',          agg: 'max', unit: 'kg',    chart: 4, axis: 'y',  color: RED,   dp: 1 },
+  { key: 'Barbell Bench Press 1RM',  display: 'Barbell Bench Press 1RM',  agg: 'max', unit: 'kg',    chart: 4, axis: 'y',  color: SLATE, dp: 1 },
+  { key: 'Power Clean 1RM',          display: 'Power Clean 1RM',          agg: 'max', unit: 'kg',    chart: 4, axis: 'y',  color: GOLD,  dp: 1 },
 ];
 
 const CHART_DEFS = {
-  1: { title: 'Jumping Power and Elasticity',  dual: true,  yL: 'RSI',            yR: 'Jump Height (cm)' },
+  1: { title: 'Jumping Power and Elasticity',  dual: true,  yL: 'RSI',           yR: 'Jump Height (cm)' },
   2: { title: 'Upper Body Power & Endurance',  dual: false, yL: 'Reps',          yR: null },
   3: { title: 'Speed & Change of Direction',   dual: false, yL: 'Duration (s)',  yR: null },
-  4: { title: 'Nordic Curl Eccentric Duration', dual: false, yL: 'Duration (s)',  yR: null },
-  5: { title: 'Max Strength',                   dual: false, yL: 'Weight (kg)',   yR: null },
+  4: { title: 'Max Strength',                  dual: false, yL: 'Weight (kg)',   yR: null },
 };
 
 let RAW = null;             // mapped ALTA rows: { athlete, ts, ex, val, pct, agpct, variant, unit }
@@ -111,6 +109,10 @@ function exerciseKey(exName, variant) {
   const v = String(variant || '').trim().toLowerCase();
   if (/5-10-5/i.test(exName) && (v === 'right' || v === 'left')) {
     return '5-10-5 ' + v[0].toUpperCase() + v.slice(1);
+  }
+  // Medicine Ball Slam may arrive under either historical name
+  if (/med(icine)?\s*ball/i.test(exName) && /slam/i.test(exName)) {
+    return 'Medicine Ball Slam';
   }
   return exName;
 }
@@ -341,7 +343,7 @@ function linreg(points) {
 function render() {
   if (!currentAthlete) return;
   const byDay = aggByDay(currentAthlete);
-  for (let c = 1; c <= 5; c++) buildChart(c, byDay);
+  for (let c = 1; c <= 4; c++) buildChart(c, byDay);
   buildTable(byDay);
   const pa = document.getElementById('printAthlete');
   if (pa) pa.textContent = currentAthlete;
@@ -402,12 +404,16 @@ function buildChart(num, byDay) {
     }
   }
 
-  const nodata = document.getElementById('nodata' + num);
-  nodata.hidden = datasets.length > 0;
-
+  // Charts are contingent on data: hide the whole card when this athlete
+  // has no data for it; the CSS grid refills the space responsively.
+  const card = document.getElementById('chart' + num).closest('.chart-card');
   if (charts[num]) { charts[num].destroy(); charts[num] = null; }
+  if (!datasets.length) {
+    card.style.display = 'none';
+    return;
+  }
+  card.style.display = '';
   const ctx = document.getElementById('chart' + num).getContext('2d');
-  if (!datasets.length) return;
 
   let tsMin = Infinity, tsMax = -Infinity;
   for (const ds of datasets) for (const p of ds.data) {
