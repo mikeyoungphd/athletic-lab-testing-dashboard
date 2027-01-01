@@ -800,7 +800,208 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   const logoutBtn = document.getElementById('logoutBtn');
   if (logoutBtn) logoutBtn.addEventListener('click', handleLogout);
+
+  // Share dialog
+  document.getElementById('shareBtn').addEventListener('click', openShareDialog);
+  document.getElementById('shareCancel').addEventListener('click', closeShareDialog);
+  document.getElementById('shareSend').addEventListener('click', sendShareReport);
+  document.getElementById('shareEmail').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') sendShareReport();
+  });
+  const shareDlg = document.getElementById('shareDialog');
+  shareDlg.addEventListener('click', (e) => { if (e.target === shareDlg) closeShareDialog(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !shareDlg.hidden) closeShareDialog();
+  });
 });
+
+// ---------- share report by email ----------
+// Generates a multi-page PDF of the athlete's report entirely in the
+// browser (profile + summary + trends, charts, and the data table) and
+// sends it through a small relay that emails it from
+// no-reply@athleticlab.com via Resend. No secrets exist in this page.
+const SHARE_ENDPOINT = 'https://al-share-relay.vercel.app/api/share';
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function svgToPngDataUrl(url, heightPx) {
+  // The logo is an SVG; rasterize it so html2canvas can embed it reliably.
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      let aspect = 6.79; // al-logo.svg viewBox ratio fallback
+      if (img.naturalWidth && img.naturalHeight && img.naturalWidth / img.naturalHeight !== 2) {
+        aspect = img.naturalWidth / img.naturalHeight;
+      }
+      const c = document.createElement('canvas');
+      c.width = Math.round(heightPx * aspect * 2);
+      c.height = heightPx * 2;
+      const ctx = c.getContext('2d');
+      ctx.scale(2, 2);
+      ctx.drawImage(img, 0, 0, Math.round(heightPx * aspect), heightPx);
+      resolve(c.toDataURL('image/png'));
+    };
+    img.onerror = () => resolve('');
+    img.src = url;
+  });
+}
+
+function buildReportWrap(logoDataUrl) {
+  const wrap = document.createElement('div');
+  wrap.className = 'pdf-report';
+
+  const today = new Date().toLocaleDateString('en-US', {
+    year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/New_York',
+  });
+  const name = currentAthlete || 'Athlete';
+
+  // Page 1 — performance profile, summary and trends
+  const spiderImg = (spiderChart && !document.getElementById('spiderSection').hidden)
+    ? spiderChart.toBase64Image('image/png', 1) : null;
+  const summaryText = (document.getElementById('aiSummary').textContent || '').trim();
+  const trendsEl = document.getElementById('trendsBlock');
+  const trendsText = (!trendsEl.hidden && trendsEl.querySelector('p'))
+    ? trendsEl.querySelector('p').textContent.trim() : '';
+
+  const p1 = document.createElement('div');
+  p1.className = 'pdf-page';
+  p1.innerHTML = `
+    <div class="rp-band">
+      ${logoDataUrl ? `<img class="rp-logo" src="${logoDataUrl}" alt="Athletic Lab">` : ''}
+      <div>
+        <div class="rp-band-title">Performance Testing Report</div>
+        <div class="rp-band-sub">${name} · Generated ${today}</div>
+      </div>
+    </div>
+    <div class="rp-p1-body">
+      ${spiderImg ? `
+      <div class="rp-spider">
+        <img src="${spiderImg}" alt="Performance profile radar chart">
+        <div class="rp-cap">Performance Profile — Past 12 Weeks (age-graded percentiles)</div>
+      </div>` : ''}
+      <div class="rp-text-col">
+        <div class="rp-h">12-Week Summary</div>
+        <p class="rp-text">${summaryText}</p>
+        ${trendsText ? `<div class="rp-h rp-gap">Performance Trends</div><p class="rp-text">${trendsText}</p>` : ''}
+      </div>
+    </div>`;
+  wrap.appendChild(p1);
+
+  // Page 2 — charts
+  const chartEntries = [];
+  for (const k of Object.keys(charts)) {
+    if (!charts[k]) continue;
+    const card = document.getElementById('chart' + k).closest('.chart-card');
+    if (!card || card.style.display === 'none') continue;
+    const title = card.querySelector('.chart-title').textContent;
+    chartEntries.push({ title, img: charts[k].toBase64Image('image/png', 1) });
+  }
+  if (chartEntries.length) {
+    const p2 = document.createElement('div');
+    p2.className = 'pdf-page';
+    p2.innerHTML = `<div class="rp-band rp-band-slim"><div class="rp-band-title">Test Results — Past 12 Weeks</div></div>
+      <div class="rp-charts">${chartEntries.map(c => `
+        <div class="rp-chart"><h4>${c.title}</h4><img src="${c.img}" alt="${c.title}"></div>`).join('')}
+      </div>`;
+    wrap.appendChild(p2);
+  }
+
+  // Page 3 — data table
+  const tableClone = document.getElementById('datatable').cloneNode(true);
+  tableClone.removeAttribute('id');
+  const p3 = document.createElement('div');
+  p3.className = 'pdf-page';
+  p3.innerHTML = `<div class="rp-band rp-band-slim"><div class="rp-band-title">Data Table — Most Recent 12 Test Weeks</div></div>
+    <div class="rp-table-wrap"></div>
+    <div class="rp-foot">Best result per calendar week is shown. Values are paired with age-graded percentiles where available.
+      Test descriptions: www.athleticlab.com/services/sport-performance/scholastic-testing/</div>`;
+  p3.querySelector('.rp-table-wrap').appendChild(tableClone);
+  wrap.appendChild(p3);
+
+  return wrap;
+}
+
+async function generateReportPdfBase64() {
+  if (!window.jspdf || !window.html2canvas) throw new Error('PDF libraries failed to load. Refresh the page and try again.');
+  const logoDataUrl = await svgToPngDataUrl('assets/al-logo.svg', 26);
+  const wrap = buildReportWrap(logoDataUrl);
+  document.body.appendChild(wrap);
+  try {
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' });
+    const pages = Array.from(wrap.querySelectorAll('.pdf-page'));
+    for (let i = 0; i < pages.length; i++) {
+      // Let fonts/images settle in the off-screen tree before capture.
+      await new Promise(r => requestAnimationFrame(() => r()));
+      const canvas = await html2canvas(pages[i], { scale: 2, backgroundColor: '#ffffff', logging: false });
+      const img = canvas.toDataURL('image/jpeg', 0.92);
+      if (i > 0) pdf.addPage('letter', 'landscape');
+      pdf.addImage(img, 'JPEG', 0, 0, 792, 612);
+    }
+    return pdf.output('datauristring').split(',')[1];
+  } finally {
+    wrap.remove();
+  }
+}
+
+function openShareDialog() {
+  if (!currentAthlete) return;
+  const dlg = document.getElementById('shareDialog');
+  document.getElementById('shareAthleteName').textContent = currentAthlete;
+  const status = document.getElementById('shareStatus');
+  status.hidden = true;
+  status.textContent = '';
+  status.className = 'share-status';
+  document.getElementById('shareEmail').value = '';
+  document.getElementById('shareSend').disabled = false;
+  document.getElementById('shareCancel').disabled = false;
+  dlg.hidden = false;
+  document.getElementById('shareEmail').focus();
+}
+
+function closeShareDialog() {
+  document.getElementById('shareDialog').hidden = true;
+}
+
+function setShareStatus(msg, kind) {
+  const status = document.getElementById('shareStatus');
+  status.textContent = msg;
+  status.className = 'share-status ' + (kind || '');
+  status.hidden = !msg;
+}
+
+async function sendShareReport() {
+  const email = document.getElementById('shareEmail').value.trim();
+  if (!EMAIL_RE.test(email)) {
+    setShareStatus('Please enter a valid email address.', 'err');
+    return;
+  }
+  const sendBtn = document.getElementById('shareSend');
+  const cancelBtn = document.getElementById('shareCancel');
+  sendBtn.disabled = true;
+  cancelBtn.disabled = true;
+  try {
+    setShareStatus('Generating the report PDF…', '');
+    const pdf = await generateReportPdfBase64();
+    setShareStatus('Sending…', '');
+    const res = await fetch(SHARE_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to: email, athlete: currentAthlete, pdf }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'The report could not be sent.');
+    setShareStatus(`Report sent to ${email}.`, 'ok');
+    setTimeout(() => {
+      closeShareDialog();
+      sendBtn.disabled = false;
+      cancelBtn.disabled = false;
+    }, 2200);
+  } catch (e) {
+    setShareStatus(e.message || 'Something went wrong. Please try again.', 'err');
+    sendBtn.disabled = false;
+    cancelBtn.disabled = false;
+  }
+}
 
 // ---- print support ----
 window.addEventListener('beforeprint', () => {

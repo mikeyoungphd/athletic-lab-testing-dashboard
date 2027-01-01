@@ -9,6 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Exo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -48,9 +50,9 @@
         <label for="athlete" class="ctl-label">Athlete</label>
         <select id="athlete" class="athlete-select"></select>
         <span id="athleteLabel" class="athlete-label" style="display:none"></span>
-        <button class="print-btn" onclick="window.print()" aria-label="Print dashboard">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-          <span>Print</span>
+        <button id="shareBtn" class="share-btn" aria-label="Email report">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+          <span>Share</span>
         </button>
         <button id="logoutBtn" class="logout-btn" aria-label="Log out">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -188,6 +190,20 @@
     <footer class="footer">
       <span>Powered by <a href="https://www.athleticlab.com" target="_blank" rel="noopener">Athletic Lab</a> · Data from live testing sessions</span>
     </footer>
+  </div>
+
+  <!-- ===== Share (email report) dialog ===== -->
+  <div id="shareDialog" class="share-overlay" hidden>
+    <div class="share-card" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+      <h3 id="shareTitle">Email this report</h3>
+      <p class="share-sub">Send <strong id="shareAthleteName"></strong>&rsquo;s full performance report as a PDF.</p>
+      <input type="email" id="shareEmail" class="share-input" placeholder="recipient@email.com" autocomplete="off" />
+      <div id="shareStatus" class="share-status" hidden></div>
+      <div class="share-actions">
+        <button id="shareCancel" class="share-cancel" type="button">Cancel</button>
+        <button id="shareSend" class="share-send" type="button">Send report</button>
+      </div>
+    </div>
   </div>
 
   <script src="app.js"></script>
