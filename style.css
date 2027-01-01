@@ -181,7 +181,12 @@ main {
   margin-bottom: 20px;
 }
 @media (max-width: 920px) {
-  .charts-grid { grid-template-columns: 1fr; }
+  /* minmax(0,…) + min-width:0 let cards shrink below the canvas intrinsic
+     width when the viewport narrows; Chart.js then re-fits to the smaller
+     card via its ResizeObserver. */
+  .charts-grid { grid-template-columns: minmax(0, 1fr); }
+  .chart-card, .explainer-card, .spider-card { min-width: 0; }
+  .chart-wrap canvas, .spider-wrap canvas { max-width: 100%; }
 }
 .chart-card {
   background: var(--surface);
@@ -283,7 +288,7 @@ main {
 .exp-acc-body > p { margin: 0 0 12px 0; font-size: 12.5px; line-height: 1.5; color: var(--text-muted); }
 .exp-acc-body .ai-block { margin-bottom: 12px; }
 @media (max-width: 920px) {
-  .profile-section { grid-template-columns: 1fr; }
+  .profile-section { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---- responsive header (wrap below the 1-column layout breakpoint) ---- */
@@ -300,9 +305,9 @@ main {
   .logo { height: 28px; }
   .brand-name {
     font-size: 13.5px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow: visible;
+    line-height: 1.3;
   }
   .controls {
     flex: 1 1 100%;
